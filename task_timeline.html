@@ -913,8 +913,36 @@
 
             // Draw Category Rows and Task Bars
             groupNames.forEach((groupName) => {
+                const categoryTasks = groups[groupName];
+
+                // Sort tasks by start date to optimize packing
+                categoryTasks.sort((a, b) => a.startDate - b.startDate);
+
+                const tracks = []; // Array of end dates for each track
+                const taskTracks = new Map(); // Maps task to its track index
+
+                categoryTasks.forEach(task => {
+                    let placed = false;
+                    for (let i = 0; i < tracks.length; i++) {
+                        if (task.startDate.getTime() > tracks[i].getTime()) {
+                            tracks[i] = task.endDate;
+                            taskTracks.set(task, i);
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (!placed) {
+                        tracks.push(task.endDate);
+                        taskTracks.set(task, tracks.length - 1);
+                    }
+                });
+
+                const numTracks = Math.max(1, tracks.length);
+                const TRACK_HEIGHT = 38; // 32px bar + 6px gap
+
                 const row = document.createElement('div');
                 row.className = 'timeline-row';
+                row.style.height = `${numTracks * TRACK_HEIGHT + 16}px`;
 
                 // Sidebar label for the row
                 const header = document.createElement('div');
@@ -922,7 +950,9 @@
                 header.innerText = groupName;
                 row.appendChild(header);
 
-                groups[groupName].forEach((task) => {
+                categoryTasks.forEach((task) => {
+                    const trackIndex = taskTracks.get(task);
+
                     // X-Coordinate Calculation: Distance from minDate * pixels-per-day
                     const startDiff = (task.startDate - minDate) / (1000 * 60 * 60 * 24);
                     // Width Calculation: Duration * pixels-per-day
@@ -932,6 +962,7 @@
                     bar.className = 'task-bar';
                     bar.style.left = `${(startDiff * dayWidth) + HEADER_WIDTH}px`;
                     bar.style.width = `${Math.max(25, duration * dayWidth)}px`;
+                    bar.style.top = `${trackIndex * TRACK_HEIGHT + 11}px`;
                     bar.style.backgroundColor = STATUS_CONFIG[task.status]?.color || "#3b82f6";
                     bar.onclick = (e) => showTaskTooltip(e, task);
 
