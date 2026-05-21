@@ -59,7 +59,7 @@
         }
 
         .timeline-row:hover {
-            background-color: #f1f5f9;
+            background-color: rgba(239, 68, 68, 0.05);
         }
 
         .timeline-row:hover .row-header {
@@ -78,7 +78,10 @@
 
         .grid-line.is-today {
             background-color: rgba(239, 68, 68, 0.05);
-            /* Light red bar */
+        }
+
+        .grid-line.is-monday {
+            border-left: 1px solid skyblue;
         }
 
         /* Task Bar: The visual representation of a task's duration */
@@ -98,7 +101,7 @@
             white-space: nowrap;
             overflow: visible;
             z-index: 10;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 1);
+            text-shadow: 0 1px 2px black;
             top: 11px;
             /* (54px row height - 32px bar height) / 2 */
         }
@@ -127,6 +130,10 @@
             /* Red text for today */
             font-weight: 800;
             border-bottom-color: #ef4444;
+        }
+
+        .date-label.is-monday {
+            border-left: 1px solid skyblue;
         }
 
         /* Sidebar category headers (Sticky) */
@@ -203,15 +210,15 @@
 
         /* Column constraints for overflow text */
         .task-name-cell {
-            max-width: 240px;
-            /* Approx 60 chars */
+            max-width: 400px;
+            /* Approx 100 chars */
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
 
         .task-details-cell {
-            max-width: 130px;
+            max-width: 120px;
             /* Approx 30 chars */
             overflow: hidden;
             text-overflow: ellipsis;
@@ -265,9 +272,10 @@
                     <div>
                         <label
                             class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-1.5">Category</label>
-                        <input type="text" id="modalCategoryInput"
+                        <input type="text" id="modalCategoryInput" list="categoryDatalist"
                             class="w-full p-2.5 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-slate-800 font-medium"
                             placeholder="Category...">
+                        <datalist id="categoryDatalist"></datalist>
                     </div>
                     <div>
                         <label
@@ -449,7 +457,7 @@
                         </button>
                         <div class="w-px h-6 bg-slate-200 mx-1"></div>
                         <button onclick="resetData()"
-                            class="text-red-500 hover:bg-red-50 px-3 py-1.5 rounded-md text-xs font-medium transition-colors border border-transparent hover:border-red-100">
+                            class="bg-white border border-slate-200 text-red-500 hover:bg-red-50 px-3 py-1.5 rounded-md text-xs font-medium transition-colors hover:border-red-100">
                             Clear Data
                         </button>
                     </div>
@@ -461,7 +469,6 @@
                             <tr
                                 class="text-left text-xs font-bold text-slate-400 uppercase tracking-widest bg-slate-50/80 border-b border-slate-100">
                                 <th class="px-4 py-3 w-auto">Task Name</th>
-                                <th class="px-4 py-3">Category</th>
                                 <th class="px-4 py-3">Status</th>
                                 <th class="px-4 py-3">Start Date</th>
                                 <th class="px-4 py-3">End Date</th>
@@ -499,6 +506,7 @@
         let tasks = []; // Master task array
         let dayWidth = DEFAULT_ZOOM; // Calculated pixels per day
         let currentEditingIndex = null; // Reference for the editor modal
+        const collapsedCategories = new Set(); // Track collapsed categories in table
 
         // DOM Element Cache
         const tooltip = document.getElementById('tooltip');
@@ -531,6 +539,12 @@
             if (saved) {
                 try {
                     tasks = JSON.parse(saved);
+
+                    /* Collapse all categories by default */
+                    tasks.forEach(task => {
+                        const cat = task.category || 'Uncategorized';
+                        collapsedCategories.add(cat);
+                    });
                 } catch (e) {
                     console.error("Corrupted local storage data");
                 }
@@ -616,8 +630,15 @@
             const currentValue = select.value;
             const categories = [...new Set(tasks.map(t => t.category))].sort();
             let options = '<option value="All">All Categories</option>';
-            categories.forEach(cat => options += `<option value="${cat}" ${cat === currentValue ? 'selected' : ''}>${cat}</option>`);
+            let datalistOptions = '';
+            categories.forEach(cat => {
+                options += `<option value="${cat}" ${cat === currentValue ? 'selected' : ''}>${cat}</option>`;
+                datalistOptions += `<option value="${cat}"></option>`;
+            });
             select.innerHTML = options;
+
+            const datalist = document.getElementById('categoryDatalist');
+            if (datalist) datalist.innerHTML = datalistOptions;
         }
 
         function getFilteredTasks() {
@@ -644,20 +665,6 @@
             // Calculate inclusive day count
             const diffDays = Math.ceil(Math.abs(endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
 
-            /*
-            tooltipContent.innerHTML = `
-                <div class="font-bold text-white mb-1 border-b border-slate-700 pb-1 flex justify-between gap-2 items-center">
-                    <span class="truncate pr-2">${task.name}</span>
-                    <span class="text-[10px] px-2 py-0.5 rounded flex-shrink-0" style="background-color: ${STATUS_CONFIG[task.status]?.color || '#666'}">${task.status}</span>
-                </div>
-                <div class="flex flex-col gap-1 mt-2">
-                    <div class="flex justify-between gap-4"><span class="text-slate-400">Category:</span><span class="font-medium text-slate-200">${task.category}</span></div>
-                    <div class="flex justify-between gap-4"><span class="text-slate-400">Timeline:</span><span class="font-medium text-slate-200">${startStr} - ${endStr}</span></div>
-                    <div class="flex justify-between gap-4"><span class="text-slate-400">Duration:</span><span class="font-bold text-green-400">${diffDays} Days</span></div>
-                </div>
-                ${task.details ? `<div class="mt-2 pt-2 border-t border-slate-700 text-slate-300 italic whitespace-pre-wrap leading-relaxed">${task.details}</div>` : ''}
-            `;
-            */
             tooltipContent.innerHTML = `
                 <div class="flex justify-between items-start mb-2">
                     <span class="text-xs font-black uppercase text-blue-400 tracking-tighter">${task.category}</span>
@@ -680,6 +687,7 @@
                     </div>
                 </div>
             `;
+
             tooltip.style.display = 'block';
             let left = rect.left + (rect.width / 2) - (tooltip.offsetWidth / 2);
             // Constrain tooltip to viewport
@@ -732,6 +740,15 @@
         /**
          * TABLE RENDERING ENGINE
          */
+        function toggleCategory(category) {
+            if (collapsedCategories.has(category)) {
+                collapsedCategories.delete(category);
+            } else {
+                collapsedCategories.add(category);
+            }
+            renderTable();
+        }
+
         function renderTable() {
             tableBody.innerHTML = '';
             const filtered = getFilteredTasks();
@@ -741,48 +758,94 @@
                 return;
             }
 
-            filtered.forEach((task) => {
-                const index = tasks.indexOf(task);
-                const tr = document.createElement('tr');
-                const statusInfo = STATUS_CONFIG[task.status] || { bg: 'transparent', color: '#000' };
-                tr.className = 'task-row border-b border-slate-100 transition-all';
-                tr.style.backgroundColor = statusInfo.bg;
+            // Group tasks by category
+            const groups = {};
+            filtered.forEach(task => {
+                const cat = task.category || 'Uncategorized';
+                if (!groups[cat]) groups[cat] = [];
+                groups[cat].push(task);
+            });
 
-                const statusOptions = Object.keys(STATUS_CONFIG).map(s =>
-                    `<option value="${s}" ${task.status === s ? 'selected' : ''}>${s}</option>`
-                ).join('');
+            const sortedCategories = Object.keys(groups).sort();
 
-                tr.innerHTML = `
-                    <td class="px-4 py-2 cursor-pointer group" onclick="openUnifiedEditor(${index})">
-                        <div class="task-name-cell text-sm font-semibold text-slate-800 hover:text-blue-600 transition-colors" title="${task.name}">
-                            ${task.name}
+            sortedCategories.forEach(category => {
+                const isCollapsed = collapsedCategories.has(category);
+
+                const statusCounts = {};
+                groups[category].forEach(task => {
+                    const status = task.status || 'To Do';
+                    statusCounts[status] = (statusCounts[status] || 0) + 1;
+                });
+                const statusBadges = Object.entries(statusCounts).map(([status, count]) => {
+                    const color = STATUS_CONFIG[status]?.color || '#64748b';
+                    return `<span class="text-[10px] font-semibold bg-white px-2 py-0.5 rounded-full border border-slate-200 shadow-sm" style="color: ${color}">${count} ${status}</span>`;
+                }).join('');
+
+                // Render category header row
+                const headerTr = document.createElement('tr');
+                headerTr.className = 'bg-slate-200/50 cursor-pointer hover:bg-slate-200/80 transition-colors border-b border-slate-200';
+                headerTr.onclick = () => toggleCategory(category);
+
+                const iconStr = isCollapsed ?
+                    `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block"><polyline points="9 18 15 12 9 6"></polyline></svg>` :
+                    `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+
+                headerTr.innerHTML = `
+                    <td colspan="6" class="px-4 py-3 font-bold text-slate-700 text-sm">
+                        <div class="flex items-center gap-2">
+                            <span class="text-slate-500">${iconStr}</span>
+                            <span class="uppercase tracking-wider text-xs">${category}</span>
+                            <div class="flex items-center gap-1.5 ml-2">
+                                ${statusBadges}
+                            </div>
                         </div>
-                    </td>
-                    <td class="px-4 py-2">
-                        <input class="editor-input" value="${task.category}" onchange="updateTask(${index}, 'category', this.value); updateCategoryFilterOptions();">
-                    </td>
-                    <td class="px-4 py-2">
-                        <select class="editor-select text-xs font-bold" style="color: ${statusInfo.color}" onchange="updateTask(${index}, 'status', this.value); renderTable();">
-                            ${statusOptions}
-                        </select>
-                    </td>
-                    <td class="px-4 py-2"><input class="editor-input text-xs" type="date" value="${task.start}" onchange="updateTask(${index}, 'start', this.value)"></td>
-                    <td class="px-4 py-2"><input class="editor-input text-xs" type="date" value="${task.end}" onchange="updateTask(${index}, 'end', this.value)"></td>
-                    <td class="px-4 py-2 cursor-pointer" onclick="openUnifiedEditor(${index})">
-                        <div class="task-details-cell text-sm text-slate-500 italic" title="${task.details || ''}">
-                            ${task.details || 'Add details...'}
-                        </div>
-                    </td>
-                    <td class="px-4 py-2 flex items-center gap-1">
-                        <button onclick="addFollowUpTask(${index})" title="Create Follow-up" class="text-blue-500 hover:bg-blue-100 p-2 rounded transition-colors">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                        </button>
-                        <button onclick="deleteTaskRow(${index})" title="Delete Task" class="text-slate-400 hover:text-red-500 p-2 transition-colors">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        </button>
                     </td>
                 `;
-                tableBody.appendChild(tr);
+                tableBody.appendChild(headerTr);
+
+                // Render tasks if not collapsed
+                if (!isCollapsed) {
+                    groups[category].forEach((task) => {
+                        const index = tasks.indexOf(task);
+                        const tr = document.createElement('tr');
+                        const statusInfo = STATUS_CONFIG[task.status] || { bg: 'transparent', color: '#000' };
+                        tr.className = 'task-row border-b border-slate-100 transition-all';
+                        tr.style.backgroundColor = statusInfo.bg;
+
+                        const statusOptions = Object.keys(STATUS_CONFIG).map(s =>
+                            `<option value="${s}" ${task.status === s ? 'selected' : ''}>${s}</option>`
+                        ).join('');
+
+                        tr.innerHTML = `
+                            <td class="px-4 py-2 cursor-pointer group pl-8" onclick="openUnifiedEditor(${index})">
+                                <div class="task-name-cell text-sm font-semibold text-slate-800 hover:text-blue-600 transition-colors" title="${task.name}">
+                                    ${task.name}
+                                </div>
+                            </td>
+                            <td class="px-4 py-2">
+                                <select class="editor-select text-xs font-bold" style="color: ${statusInfo.color}" onchange="updateTask(${index}, 'status', this.value); renderTable();">
+                                    ${statusOptions}
+                                </select>
+                            </td>
+                            <td class="px-4 py-2"><input class="editor-input text-xs" type="date" value="${task.start}" onchange="updateTask(${index}, 'start', this.value)"></td>
+                            <td class="px-4 py-2"><input class="editor-input text-xs" type="date" value="${task.end}" onchange="updateTask(${index}, 'end', this.value)"></td>
+                            <td class="px-4 py-2 cursor-pointer" onclick="openUnifiedEditor(${index})">
+                                <div class="task-details-cell text-sm text-slate-500 italic" title="${task.details || ''}">
+                                    ${task.details || 'Add details...'}
+                                </div>
+                            </td>
+                            <td class="px-4 py-2 flex items-center gap-1">
+                                <button onclick="addFollowUpTask(${index})" title="Create Follow-up" class="text-blue-500 hover:bg-blue-100 p-2 rounded transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                                </button>
+                                <button onclick="deleteTaskRow(${index})" title="Delete Task" class="text-slate-400 hover:text-red-500 p-2 transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                </button>
+                            </td>
+                        `;
+                        tableBody.appendChild(tr);
+                    });
+                }
             });
         }
 
@@ -890,8 +953,9 @@
             for (let i = 0; i < totalDays; i++) {
                 const cur = new Date(minDate); cur.setDate(minDate.getDate() + i);
                 const dateStr = cur.toISOString().split('T')[0];
+                const weekdayStr = cur.toLocaleDateString('en-US', { weekday: 'short' });
                 const dateDiv = document.createElement('div');
-                dateDiv.className = `date-label` + (dateStr === todayStr ? ' is-today' : '');
+                dateDiv.className = `date-label` + (dateStr === todayStr ? ' is-today' : '') + (weekdayStr.startsWith("Mon") ? ' is-monday' : '');
                 dateDiv.innerHTML = `<div class="font-bold opacity-70">${cur.toLocaleDateString('en-US', { weekday: 'short' })}</div><div class="text-[10px]">${cur.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>`;
                 dateHeader.appendChild(dateDiv);
 
@@ -908,6 +972,14 @@
                     todayDiv.style.left = `${(i * dayWidth) + HEADER_WIDTH}px`;
                     todayDiv.style.width = `${dayWidth}px`;
                     gridContainer.appendChild(todayDiv);
+                }
+
+                // Add highlighted lines to indicate new weeks
+                if (weekdayStr.startsWith("Mon")) {
+                    const mondayDiv = document.createElement('div');
+                    mondayDiv.className = "grid-line is-monday";
+                    mondayDiv.style.left = `${(i * dayWidth) + HEADER_WIDTH}px`;
+                    gridContainer.appendChild(mondayDiv);
                 }
             }
 
