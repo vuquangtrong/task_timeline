@@ -529,6 +529,7 @@
             updateCategoryFilterOptions();
             refreshAll();
             initDragToScroll();
+            setTimeout(scrollToToday, 100); // Delay scroll to allow rendering
         };
 
         /**
@@ -1047,6 +1048,23 @@
                 });
                 rowsContainer.appendChild(row);
             });
+        }
+
+        function scrollToToday() {
+            const allDates = tasks.flatMap(t => [new Date(t.start), new Date(t.end)]).filter(d => !isNaN(d));
+            if (allDates.length === 0) return;
+
+            let minDate = new Date(Math.min(...allDates));
+            minDate.setDate(minDate.getDate() - 2);
+            let maxDate = new Date(Math.max(...allDates));
+            maxDate.setDate(maxDate.getDate() + 5);
+
+            const today = new Date();
+            if (today >= minDate && today <= maxDate) {
+                const daysFromStart = (today - minDate) / (1000 * 60 * 60 * 24);
+                const scrollOffset = (daysFromStart * dayWidth) - (timelineScroll.clientWidth / 2) + (HEADER_WIDTH / 2);
+                timelineScroll.scrollLeft = scrollOffset;
+            }
         }
 
         /**

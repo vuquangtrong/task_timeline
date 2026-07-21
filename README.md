@@ -4,7 +4,7 @@ A single, minimal HTML page to quickly view and manage personal tasks.
 
 ## Feature
 
-- Autoload aand autosave tasks, using Local Storage, in json format:
+- Autoload and autosave tasks, using Local Storage, in json format:
 
     ```json
     [
